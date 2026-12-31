@@ -156,6 +156,7 @@ function view() {
           <div><dt>الفهرس</dt><dd>${b.index ? nf(b.index.length) + ' مصطلحًا' : 'لا يوجد'}</dd></div>
         </dl>
         <button type="button" class="fqh-btn" data-act="read" data-b="${bi}">افتح الكتاب واقرأ</button>
+        ${b.pdf ? `<a class="fqh-btn sec" href="${esc(b.pdf)}" target="_blank" rel="noopener">PDF المجلد الأول (يحتاج إنترنت)</a>` : ''}
         ${b.index ? `<button type="button" class="fqh-btn sec" data-act="bindex" data-b="${bi}">فهرس المصطلحات</button>` : ''}
       </div>`).join('')}
       <div class="fqh-callout"><b>الحالة</b><p>«الفقه الواضح من الكتاب والسنة» (محمد بكر إسماعيل): قيد الإضافة — نسخته المتاحة مصوّرة ونصّها المستخرج آليًا غير موثوق، فلن يُنشر حتى تُقابل نسخة نظيفة.</p></div>`;
@@ -355,6 +356,7 @@ document.addEventListener('click', async (e) => {
 
 function boot() {
     DATA = window.FIQH_DATA;
+    if (window.FIQH_BOOKS) DATA.books = window.FIQH_BOOKS.books;
     if (!DATA) { document.getElementById('main').innerHTML = '<p>تعذّر تحميل البيانات.</p>'; return; }
     const pos = store.get('fqh_pos', null);
     if (pos === null) {
