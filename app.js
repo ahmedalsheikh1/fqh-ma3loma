@@ -115,7 +115,7 @@ function feedView() {
   <div class="fqh-feed">
     <div class="fqh-feed-meta">معلومة ${nf(S.i + 1)} من ${nf(FEED.length)}</div>
     <div class="fqh-feed-card" id="feedcard">
-      <div class="fqh-card-head">${badge(it.m)}<span class="fqh-kind">${esc(it.k)}</span><span class="fqh-ref">${it.src === 'kw' ? 'الكويتية ' : ''}ج${it.v} ص${it.p}</span></div>
+      <div class="fqh-card-head">${badge(it.m)}<span class="fqh-kind">${esc(it.k)}</span><span class="fqh-ref">${it.src === 'kw' ? 'الكويتية ' : ''}ج${it.v} ص${it.p}${it.p2 && it.p2 !== it.p ? '-' + it.p2 : ''}</span></div>
       <h2 class="fqh-feed-title">${esc(it.t)}</h2>
       <p class="fqh-feed-text">${esc(it.s || it.x)}</p>
       ${it.dal
