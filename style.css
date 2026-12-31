@@ -500,3 +500,11 @@ body{font-family:'Noto Sans Arabic','Segoe UI',system-ui,sans-serif;background:v
 .fqh-chap-name{font-weight:700;color:var(--fqh-purple);font-size:15px;line-height:1.4}
 .fqh-chap-count{font-size:12.5px;color:#7a6b55}
 .fqh-chap:active{transform:scale(.98)}
+
+/* ===== البوست المجمع ===== */
+.fqh-comp-list{padding-inline-start:18px;margin:10px 0}
+.fqh-comp-item{background:#fff;border:1px solid var(--fqh-line);border-radius:14px;padding:10px;margin-bottom:10px}
+.fqh-comp-head{display:flex;gap:8px;align-items:center;font-size:14.5px;color:var(--fqh-purple)}
+.fqh-comp-text{font-size:13.5px;line-height:1.9;margin:6px 0}
+.fqh-comp-note{font-size:13px;min-height:52px;margin:0}
+.fqh-comp-actions{display:flex;gap:6px;margin-top:6px}

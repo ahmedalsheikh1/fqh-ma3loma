@@ -1,7 +1,7 @@
 /* معلومة فقهية — واجهة مستقلة (بدون أي اعتماد خارجي) */
 const $ = (s) => document.querySelector(s);
 let DATA = null;
-const S = { view: 'chapters', ch: null, cq: '', pv: 1, ptotal: 0, pdoc: null, book: 0, page: 0, bq: '', bindex: false, q: '', madhhab: 'الكل', kind: 'الكل', limit: 20, sel: null, cmp: 0, style: 'مختصر', draft: '', i: 0, orig: false };
+const S = { view: 'chapters', ch: null, cq: '', comp: [], cq2: '', cnote: {}, pv: 1, ptotal: 0, pdoc: null, book: 0, page: 0, bq: '', bindex: false, q: '', madhhab: 'الكل', kind: 'الكل', limit: 20, sel: null, cmp: 0, style: 'مختصر', draft: '', i: 0, orig: false };
 
 const MADHAHIB = ['الكل', 'حنفي', 'مالكي', 'شافعي', 'حنبلي'];
 const KINDS = ['الكل', 'أحكام', 'فوائد', 'ضوابط', 'استثناءات', 'شروط', 'موانع', 'خلافات', 'ترجيحـات', 'غرائب', 'تطبيقات'];
@@ -152,6 +152,7 @@ function view() {
         <button type="button" class="fqh-mini" data-act="chap" data-v="">كل الأبواب</button>
         <span class="fqh-ref">${esc(S.ch)} — ${nf(f.length)} مادة</span>
       </div>
+      <div class="fqh-feed-nav"><button type="button" class="fqh-btn" data-act="compose">جمّع بوست من ${esc(S.ch)}</button></div>
       <input class="fqh-input" type="search" id="cq" value="${esc(S.cq)}" placeholder="ابحث داخل ${esc(S.ch)}…">
       <ul class="fqh-list">${shown.map((it) => `<li class="fqh-card"><button type="button" class="fqh-card-btn" data-act="details" data-i="${it.i}">
         <div class="fqh-card-head">${badge(it.m)}<span class="fqh-kind">${esc(it.k || '')}</span><span class="fqh-ref">${it.src === 'kw' ? 'الكويتية ' : ''}ج${it.v} ص${it.p}</span></div>
@@ -168,6 +169,39 @@ function view() {
           <span class="fqh-chap-name">${esc(c.name)}</span>
           <span class="fqh-chap-count">${nf(c.count)} مادة</span></button>`).join('')}
       </div>`;
+        }
+        case 'composer': {
+            if (!S.comp.length && S.ch) S.comp = suggestPoints(S.ch);
+            const pts = S.comp;
+            const pool = DATA.items.filter((x) => x.ch2 === S.ch && !pts.includes(x.i));
+            const q = S.cq2.trim();
+            const cand = (q ? pool.filter((x) => (x.t || '').includes(q) || (x.x || '').includes(q)) : pool.filter((x) => x.dal)).slice(0, 12);
+            return `
+      <h2 class="fqh-h2">بوست مجمّع — ${esc(S.ch || '')}</h2>
+      <p class="fqh-note">النقاط من مواد حقيقية بمراجعها. الشرح اللي بتكتبه بنفسك بيتعلّم إنه صياغة بشرية.</p>
+      <ol class="fqh-comp-list">
+        ${pts.map((id, k) => {
+                const it = DATA.items.find((x) => x.i === id) || {};
+                return `<li class="fqh-comp-item">
+            <div class="fqh-comp-head"><span class="fqh-ref">ج${it.v} ص${it.p}</span><b>${esc(it.t)}</b></div>
+            <p class="fqh-comp-text">${esc(it.s || it.x || '')}</p>
+            <textarea class="fqh-input fqh-comp-note" data-note="${id}" placeholder="شرحك المبسط للنقطة (اختياري)">${esc(S.cnote[id] || '')}</textarea>
+            <div class="fqh-comp-actions">
+              <button type="button" class="fqh-mini" data-act="cup" data-i="${id}">↑</button>
+              <button type="button" class="fqh-mini" data-act="cdown" data-i="${id}">↓</button>
+              <button type="button" class="fqh-mini" data-act="cdel" data-i="${id}">✕</button>
+            </div></li>`;
+            }).join('')}
+      </ol>
+      ${pts.length ? `<div class="fqh-feed-nav">
+        <button type="button" class="fqh-btn" data-act="ccopy">انسخ البوست</button>
+        <button type="button" class="fqh-btn sec" data-act="cclear">ابدأ من جديد</button></div>` : ''}
+      <h3 class="fqh-h2" style="font-size:16px">أضف مادة (${pts.length} نقطة)</h3>
+      <input class="fqh-input" type="search" id="cq2" value="${esc(S.cq2)}" placeholder="ابحث لإضافة مادة…">
+      <ul class="fqh-list">${cand.map((x) => `<li class="fqh-card"><button type="button" class="fqh-card-btn" data-act="cadd" data-i="${x.i}">
+        <div class="fqh-card-head">${badge(x.m)}<span class="fqh-ref">ج${x.v} ص${x.p}</span></div>
+        <div class="fqh-card-title">${esc(x.t)}</div>
+        <p class="fqh-card-text">${esc((x.s || x.x || '').slice(0, 140))}</p></button></li>`).join('')}</ul>`;
         }
         case 'feed': return feedView();
         case 'library': {
@@ -338,6 +372,9 @@ function render() {
     if (cmp) cmp.onchange = (e) => { S.cmp = Number(e.target.value); render(); };
     const cq = $('#cq');
     if (cq) cq.oninput = (e) => { S.cq = e.target.value; S.limit = 20; render(); const n = $('#cq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
+    const cq2 = $('#cq2');
+    if (cq2) cq2.oninput = (e) => { S.cq2 = e.target.value; render(); const n = $('#cq2'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
+    document.querySelectorAll('[data-note]').forEach((t) => { t.oninput = (e) => { S.cnote[e.target.dataset.note] = e.target.value; }; });
     const bq = $('#bq');
     if (bq) bq.oninput = (e) => { S.bq = e.target.value; render(); const n = $('#bq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
     const ed = $('#ed');
@@ -384,6 +421,12 @@ document.addEventListener('click', async (e) => {
     else if (a === 'read') { S.book = Number(el.dataset.b); S.page = 0; S.bq = ''; S.view = 'reader'; render(); window.scrollTo(0, 0); }
     else if (a === 'pdf') { S.book = Number(el.dataset.b); S.pv = 1; S.view = 'pdfview'; render(); window.scrollTo(0,0); renderPdf(); }
     else if (a === 'pvn') { S.pv = Math.max(1, S.pv + Number(el.dataset.d)); render(); window.scrollTo(0,0); renderPdf(); }
+    else if (a === 'compose') { S.view = 'composer'; S.cq2 = ''; if (!S.comp.length) S.comp = suggestPoints(S.ch); render(); window.scrollTo(0,0); }
+    else if (a === 'cadd') { const i = Number(el.dataset.i); if (!S.comp.includes(i) && S.comp.length < 8) S.comp.push(i); render(); }
+    else if (a === 'cdel') { S.comp = S.comp.filter((x) => x !== Number(el.dataset.i)); render(); }
+    else if (a === 'cup' || a === 'cdown') { const i = Number(el.dataset.i); const k = S.comp.indexOf(i); const j = a === 'cup' ? k - 1 : k + 1; if (j >= 0 && j < S.comp.length) { S.comp[k] = S.comp[j]; S.comp[j] = i; render(); } }
+    else if (a === 'cclear') { S.comp = []; S.cnote = {}; render(); }
+    else if (a === 'ccopy') { copyText(buildCombined()); }
     else if (a === 'chap') { S.ch = el.dataset.v || null; S.cq = ''; S.limit = 20; render(); window.scrollTo(0, 0); }
     else if (a === 'more') { S.limit += 20; render(); }
     else if (a === 'bindex') { S.book = Number(el.dataset.b); S.bq = ''; S.view = 'bindex'; render(); window.scrollTo(0, 0); }
@@ -405,6 +448,7 @@ document.addEventListener('click', async (e) => {
 
 function boot() {
     DATA = window.FIQH_DATA;
+    if (window.FIQH_ITEMS_A) DATA.items = window.FIQH_ITEMS_A.concat(window.FIQH_ITEMS_B || []);
     if (window.FIQH_BOOKS) DATA.books = window.FIQH_BOOKS.books;
     if (!DATA) { document.getElementById('main').innerHTML = '<p>تعذّر تحميل البيانات.</p>'; return; }
     const pos = store.get('fqh_pos', null);
@@ -429,4 +473,49 @@ function renderPdf() {
     img.src = b.pdfLocal + String(n).padStart(3, '0') + '.jpg';
     const info = document.getElementById('pvinfo');
     if (info) info.textContent = `صفحة ${n} / ${total}`;
+}
+
+/* ===== البوست المجمع ===== */
+function suggestPoints(ch) {
+    const pool = DATA.items.filter((x) => x.ch2 === ch && x.dal && (x.x || '').length > 120);
+    const seen = new Set();
+    const out = [];
+    for (const x of pool) {
+        if (seen.has(x.t)) continue;
+        seen.add(x.t);
+        out.push(x.i);
+        if (out.length >= 6) break;
+    }
+    if (out.length < 5) {
+        for (const x of DATA.items.filter((y) => y.ch2 === ch)) {
+            if (out.includes(x.i)) continue;
+            out.push(x.i);
+            if (out.length >= 5) break;
+        }
+    }
+    return out;
+}
+
+function buildCombined() {
+    const head = 'معلومة فقهية!';
+    const pts = S.comp.map((id, k) => {
+        const it = DATA.items.find((x) => x.i === id) || {};
+        const body = (it.s || it.x || '').trim();
+        const note = (S.cnote[id] || '').trim();
+        const ref = `(الموسوعة الفقهية الكويتية، ج${it.v} ص${it.p})`;
+        return `${k + 1}. ${it.t}\n${body}${note ? '\n' + note : ''}\n${ref}`;
+    });
+    return [head, '', ...pts, '', 'والله أعلم', 'والحمد لله رب العالمين', '', '#تنبيهاتٌ_عامةٌ_في_الفقه #معلومة_فقهية'].join('\n');
+}
+
+function copyText(t) {
+    if (navigator.clipboard) navigator.clipboard.writeText(t);
+    else {
+        const ta = document.createElement('textarea');
+        ta.value = t; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+    }
+    const b = document.querySelector('[data-act="ccopy"]');
+    if (b) { const o = b.textContent; b.textContent = 'تم النسخ ✓'; setTimeout(() => { b.textContent = o; }, 1500); }
 }
