@@ -488,3 +488,8 @@ body{font-family:'Noto Sans Arabic','Segoe UI',system-ui,sans-serif;background:v
 .fqh-book-title{font-weight:700;color:var(--fqh-purple);font-size:16px}
 .fqh-book-meta{font-size:12.5px;color:var(--fqh-muted);margin:4px 0 10px}
 .fqh-details summary{cursor:pointer;font-size:13px;color:var(--fqh-purple);font-weight:700;margin:8px 0}
+
+/* ===== القارئ ===== */
+.fqh-reader-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0}
+.fqh-reader-head{font-weight:700;color:var(--fqh-purple);margin:6px 0}
+.fqh-reader-text{font-size:16.5px;line-height:2.1;background:#fff;border:1px solid var(--fqh-line);border-radius:14px;padding:16px;white-space:pre-wrap;margin-bottom:14px}

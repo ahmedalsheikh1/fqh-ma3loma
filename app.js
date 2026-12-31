@@ -1,12 +1,12 @@
 /* معلومة فقهية — واجهة مستقلة (بدون أي اعتماد خارجي) */
 const $ = (s) => document.querySelector(s);
 let DATA = null;
-const S = { view: 'feed', q: '', madhhab: 'الكل', kind: 'الكل', limit: 20, sel: null, cmp: 0, style: 'مختصر', draft: '', i: 0, orig: false };
+const S = { view: 'feed', book: 0, page: 0, bq: '', q: '', madhhab: 'الكل', kind: 'الكل', limit: 20, sel: null, cmp: 0, style: 'مختصر', draft: '', i: 0, orig: false };
 
 const MADHAHIB = ['الكل', 'حنفي', 'مالكي', 'شافعي', 'حنبلي'];
 const KINDS = ['الكل', 'أحكام', 'فوائد', 'ضوابط', 'استثناءات', 'شروط', 'موانع', 'خلافات', 'ترجيحـات', 'غرائب', 'تطبيقات'];
 const STYLES = ['مختصر', 'مشروح', 'مقارن', 'فائدة تراثية'];
-const VIEWS = [['feed', 'الرئيسية'], ['bank', 'بنك المعلومات'], ['library', 'المكتبة'], ['editor', 'محرر المنشورات'],
+const VIEWS = [['feed', 'الرئيسية'], ['bank', 'بنك المعلومات'], ['library', 'المكتبة'], ['reader', 'قراءة'], ['editor', 'محرر المنشورات'],
     ['publish', 'مركز النشر'], ['review', 'المراجعة'], ['compare', 'مقارنة المذاهب'], ['stats', 'الإحصائيات'], ['settings', 'الإعدادات']];
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -142,19 +142,44 @@ function view() {
     const M = DATA.meta, C = M.counts, items = DATA.items;
     switch (S.view) {
         case 'feed': return feedView();
-        case 'library': return `
+        case 'library': {
+            const B = DATA.books || [];
+            return `
       <h2 class="fqh-h2">الكتب في التطبيق</h2>
-      <div class="fqh-book">
-        <div class="fqh-book-title">${esc(M.book.title)}</div>
-        <div class="fqh-book-meta">${esc(M.book.author)}</div>
+      ${B.map((b, bi) => `<div class="fqh-book">
+        <div class="fqh-book-title">${esc(b.title)}</div>
+        <div class="fqh-book-meta">${esc(b.author)}</div>
         <dl class="fqh-facts">
-          <div><dt>الناشر والطبعة</dt><dd>${esc(M.book.publisher)} — ${esc(M.book.edition)}</dd></div>
-          <div><dt>الأجزاء</dt><dd>${M.book.volumes} — ${esc(M.book.pageNumbering)}</dd></div>
-          <div><dt>الصفحات المفهرسة</dt><dd>${nf(2230)}</dd></div>
-          <div><dt>المعلومات المستخرجة</dt><dd>${nf(C.records)}</dd></div>
+          <div><dt>الناشر والطبعة</dt><dd>${esc(b.publisher)} — ${esc(b.edition)}</dd></div>
+          <div><dt>المجلدات</dt><dd>${b.vols}</dd></div>
+          <div><dt>الصفحات المفهرسة</dt><dd>${nf(b.pages.length)}${b.vols > 1 ? ' (المجلد الأول)' : ''}</dd></div>
+          <div><dt>الترقيم</dt><dd>${b.numbered ? 'موافق للمطبوع' : 'غير موافق'}</dd></div>
         </dl>
+        <button type="button" class="fqh-btn" data-act="read" data-b="${bi}">افتح الكتاب واقرأ</button>
+      </div>`).join('')}
+      <div class="fqh-callout"><b>قيد الإضافة</b><p>«الفقه الواضح من الكتاب والسنة على المذاهب الأربعة» لمحمد بكر إسماعيل، و«الموسوعة الفقهية الكويتية» (٤٥ مجلدًا) — جاري سحبهما نصيًا بالجزء والصفحة.</p></div>`;
+        }
+        case 'reader': {
+            const b = (DATA.books || [])[S.book] || (DATA.books || [])[0];
+            if (!b) return '<p>لا يوجد كتاب.</p>';
+            const pg = b.pages[Math.min(S.page, b.pages.length - 1)];
+            const hits = S.bq.trim() ? b.pages.filter((x) => x.t.includes(S.bq.trim())).slice(0, 30) : [];
+            return `
+      <h2 class="fqh-h2">${esc(b.title)}</h2>
+      <div class="fqh-reader-bar">
+        <button type="button" class="fqh-mini" data-act="page" data-d="-1">السابق</button>
+        <span class="fqh-ref">ج${pg.v} ص${pg.p} — ${nf(S.page + 1)} / ${nf(b.pages.length)}</span>
+        <button type="button" class="fqh-mini" data-act="page" data-d="1">التالي</button>
       </div>
-      <div class="fqh-callout"><b>قيد الإضافة</b><p>«موسوعة الفقه على المذاهب الأربعة» للدكتور ياسر النجار (٢٤ مجلدًا، تراث ٣٠٠٦٥) و«الفقه الواضح من الكتاب والسنة على المذاهب الأربعة» لمحمد بكر إسماعيل — جاري إدخالهما نصًا مفهرسًا بالجزء والصفحة مع شاشة قراءة.</p></div>`;
+      ${pg.h ? `<div class="fqh-reader-head">${esc(pg.h)}</div>` : ''}
+      <div class="fqh-reader-text">${esc(pg.t)}</div>
+      <input class="fqh-input" type="search" id="bq" value="${esc(S.bq)}" placeholder="ابحث داخل الكتاب…">
+      ${S.bq.trim() ? `<div class="fqh-count">${hits.length} صفحة فيها «${esc(S.bq)}»</div>
+        <ul class="fqh-list">${hits.map((h) => `<li class="fqh-card"><button type="button" class="fqh-card-btn" data-act="jump" data-p="${b.pages.indexOf(h)}">
+          <div class="fqh-card-head"><span class="fqh-card-title">ج${h.v} ص${h.p}</span></div>
+          <p class="fqh-card-text">${esc(h.t.slice(Math.max(0, h.t.indexOf(S.bq.trim()) - 80), h.t.indexOf(S.bq.trim()) + 160))}…</p></button></li>`).join('')}</ul>` : ''}
+      <div class="fqh-feed-nav"><button type="button" class="fqh-btn sec" data-act="view" data-v="library">رجوع للمكتبة</button></div>`;
+        }
         case 'bank': {
             const f = filtered();
             return `
@@ -253,6 +278,8 @@ function render() {
     if (q) q.oninput = (e) => { S.q = e.target.value; S.limit = 20; render(); const n = $('#q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
     const cmp = $('#cmp');
     if (cmp) cmp.onchange = (e) => { S.cmp = Number(e.target.value); render(); };
+    const bq = $('#bq');
+    if (bq) bq.oninput = (e) => { S.bq = e.target.value; render(); const n = $('#bq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
     const ed = $('#ed');
     if (ed) ed.oninput = (e) => { S.draft = e.target.value; };
     const fc = $('#feedcard');
@@ -294,6 +321,9 @@ document.addEventListener('click', async (e) => {
     else if (a === 'next') { S.i += 1; S.orig = false; render(); window.scrollTo(0, 0); }
     else if (a === 'prev') { S.i = Math.max(0, S.i - 1); S.orig = false; render(); window.scrollTo(0, 0); }
     else if (a === 'toggle-orig') { S.orig = !S.orig; render(); }
+    else if (a === 'read') { S.book = Number(el.dataset.b); S.page = 0; S.bq = ''; S.view = 'reader'; render(); window.scrollTo(0, 0); }
+    else if (a === 'page') { S.page = Math.max(0, Math.min((DATA.books[S.book].pages.length - 1), S.page + Number(el.dataset.d))); render(); window.scrollTo(0, 0); }
+    else if (a === 'jump') { S.page = Number(el.dataset.p); render(); window.scrollTo(0, 0); }
     else if (a === 'details') {
         const it = FEED[S.i % FEED.length];
         S.sel = DATA.items.find((x) => x.i === it.i); render();
