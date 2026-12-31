@@ -115,7 +115,7 @@ function feedView() {
   <div class="fqh-feed">
     <div class="fqh-feed-meta">معلومة ${nf(S.i + 1)} من ${nf(FEED.length)}</div>
     <div class="fqh-feed-card" id="feedcard">
-      <div class="fqh-card-head">${badge(it.m)}<span class="fqh-kind">${esc(it.k)}</span><span class="fqh-ref">ج${it.v} ص${it.p}</span></div>
+      <div class="fqh-card-head">${badge(it.m)}<span class="fqh-kind">${esc(it.k)}</span><span class="fqh-ref">${it.src === 'kw' ? 'الكويتية ' : ''}ج${it.v} ص${it.p}</span></div>
       <h2 class="fqh-feed-title">${esc(it.t)}</h2>
       <p class="fqh-feed-text">${esc(it.s || it.x)}</p>
       ${it.dal
@@ -123,7 +123,7 @@ function feedView() {
              <p>${it.dal.t === 'ayah' ? esc(it.dal.x) : '«' + esc(it.dal.x) + '»'}</p>
              ${it.dal.r ? `<div class="fqh-ref">${esc(it.dal.r)}</div>` : ''}</div>`
                 : `<div class="fqh-dal none"><span class="fqh-dal-l">الدليل</span><p>بدون دليل مذكور في المصدر.</p></div>`}
-      <p class="fqh-note">صياغة تحريرية مقتصرة من نص الكتاب — النص الكامل بالزر تحت.</p>
+      <p class="fqh-note">${it.ed === 0 ? 'نص حرفي من المصدر (بدون تصرف).' : 'صياغة تحريرية مقتصرة من نص الكتاب — النص الكامل بالزر تحت.'}</p>
       <div class="fqh-feed-actions">
         <button type="button" class="fqh-btn" data-act="copy-one" data-i="${it.i}">انسخ كبوست</button>
         <button type="button" class="fqh-btn sec" data-act="toggle-orig">النص الأصلي</button>
