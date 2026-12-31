@@ -246,9 +246,9 @@ document.addEventListener('click', async (e) => {
     }
 });
 
-async function boot() {
-    const r = await fetch('data.json');
-    DATA = await r.json();
+function boot() {
+    DATA = window.FIQH_DATA;
+    if (!DATA) { document.getElementById('main').innerHTML = '<p>تعذّر تحميل البيانات.</p>'; return; }
     render();
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('sw.js').catch(() => { });
