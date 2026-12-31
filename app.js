@@ -1,7 +1,7 @@
 /* معلومة فقهية — واجهة مستقلة (بدون أي اعتماد خارجي) */
 const $ = (s) => document.querySelector(s);
 let DATA = null;
-const S = { view: 'feed', book: 0, page: 0, bq: '', q: '', madhhab: 'الكل', kind: 'الكل', limit: 20, sel: null, cmp: 0, style: 'مختصر', draft: '', i: 0, orig: false };
+const S = { view: 'feed', book: 0, page: 0, bq: '', bindex: false, q: '', madhhab: 'الكل', kind: 'الكل', limit: 20, sel: null, cmp: 0, style: 'مختصر', draft: '', i: 0, orig: false };
 
 const MADHAHIB = ['الكل', 'حنفي', 'مالكي', 'شافعي', 'حنبلي'];
 const KINDS = ['الكل', 'أحكام', 'فوائد', 'ضوابط', 'استثناءات', 'شروط', 'موانع', 'خلافات', 'ترجيحـات', 'غرائب', 'تطبيقات'];
@@ -152,12 +152,26 @@ function view() {
         <dl class="fqh-facts">
           <div><dt>الناشر والطبعة</dt><dd>${esc(b.publisher)} — ${esc(b.edition)}</dd></div>
           <div><dt>المجلدات</dt><dd>${b.vols}</dd></div>
-          <div><dt>الصفحات المفهرسة</dt><dd>${nf(b.pages.length)}${b.vols > 1 ? ' (المجلد الأول)' : ''}</dd></div>
-          <div><dt>الترقيم</dt><dd>${b.numbered ? 'موافق للمطبوع' : 'غير موافق'}</dd></div>
+          <div><dt>المتاح للقراءة</dt><dd>${b.available ? 'المجلدات ' + b.available.join('–') + ' (' + nf(b.pages.length) + ' صفحة)' : nf(b.pages.length) + ' صفحة'}</dd></div>
+          <div><dt>الفهرس</dt><dd>${b.index ? nf(b.index.length) + ' مصطلحًا' : 'لا يوجد'}</dd></div>
         </dl>
         <button type="button" class="fqh-btn" data-act="read" data-b="${bi}">افتح الكتاب واقرأ</button>
+        ${b.index ? `<button type="button" class="fqh-btn sec" data-act="bindex" data-b="${bi}">فهرس المصطلحات</button>` : ''}
       </div>`).join('')}
-      <div class="fqh-callout"><b>قيد الإضافة</b><p>«الفقه الواضح من الكتاب والسنة على المذاهب الأربعة» لمحمد بكر إسماعيل، و«الموسوعة الفقهية الكويتية» (٤٥ مجلدًا) — جاري سحبهما نصيًا بالجزء والصفحة.</p></div>`;
+      <div class="fqh-callout"><b>الحالة</b><p>«الفقه الواضح من الكتاب والسنة» (محمد بكر إسماعيل): قيد الإضافة — نسخته المتاحة مصوّرة ونصّها المستخرج آليًا غير موثوق، فلن يُنشر حتى تُقابل نسخة نظيفة.</p></div>`;
+        }
+        case 'bindex': {
+            const b = (DATA.books || [])[S.book] || {};
+            const idx = (b.index || []);
+            const q = S.bq.trim();
+            const list = q ? idx.filter((x) => x.term.includes(q)) : idx;
+            return `
+      <h2 class="fqh-h2">فهرس ${esc(b.title)}</h2>
+      <input class="fqh-input" type="search" id="bq" value="${esc(S.bq)}" placeholder="ابحث في المصطلحات…">
+      <div class="fqh-count">${nf(list.length)} مصطلحًا</div>
+      <ul class="fqh-list">${list.map((x) => `<li class="fqh-card"><button type="button" class="fqh-card-btn" data-act="jump-pg" data-pg="${x.pg}">
+        <div class="fqh-card-head"><span class="fqh-card-title">${esc(x.term)}</span><span class="fqh-ref">ج${x.v} ص${x.p}</span></div></button></li>`).join('')}</ul>
+      <div class="fqh-feed-nav"><button type="button" class="fqh-btn sec" data-act="view" data-v="library">رجوع للمكتبة</button></div>`;
         }
         case 'reader': {
             const b = (DATA.books || [])[S.book] || (DATA.books || [])[0];
@@ -322,6 +336,8 @@ document.addEventListener('click', async (e) => {
     else if (a === 'prev') { S.i = Math.max(0, S.i - 1); S.orig = false; render(); window.scrollTo(0, 0); }
     else if (a === 'toggle-orig') { S.orig = !S.orig; render(); }
     else if (a === 'read') { S.book = Number(el.dataset.b); S.page = 0; S.bq = ''; S.view = 'reader'; render(); window.scrollTo(0, 0); }
+    else if (a === 'bindex') { S.book = Number(el.dataset.b); S.bq = ''; S.view = 'bindex'; render(); window.scrollTo(0, 0); }
+    else if (a === 'jump-pg') { const pg = Number(el.dataset.pg); const b = DATA.books[S.book]; const ix = b.pages.findIndex((x) => x.pg === pg); S.page = ix >= 0 ? ix : 0; S.view = 'reader'; render(); window.scrollTo(0, 0); }
     else if (a === 'page') { S.page = Math.max(0, Math.min((DATA.books[S.book].pages.length - 1), S.page + Number(el.dataset.d))); render(); window.scrollTo(0, 0); }
     else if (a === 'jump') { S.page = Number(el.dataset.p); render(); window.scrollTo(0, 0); }
     else if (a === 'details') {
