@@ -1,12 +1,12 @@
 /* معلومة فقهية — واجهة مستقلة (بدون أي اعتماد خارجي) */
 const $ = (s) => document.querySelector(s);
 let DATA = null;
-const S = { view: 'feed', book: 0, page: 0, bq: '', bindex: false, q: '', madhhab: 'الكل', kind: 'الكل', limit: 20, sel: null, cmp: 0, style: 'مختصر', draft: '', i: 0, orig: false };
+const S = { view: 'chapters', ch: null, cq: '', pv: 1, ptotal: 0, pdoc: null, book: 0, page: 0, bq: '', bindex: false, q: '', madhhab: 'الكل', kind: 'الكل', limit: 20, sel: null, cmp: 0, style: 'مختصر', draft: '', i: 0, orig: false };
 
 const MADHAHIB = ['الكل', 'حنفي', 'مالكي', 'شافعي', 'حنبلي'];
 const KINDS = ['الكل', 'أحكام', 'فوائد', 'ضوابط', 'استثناءات', 'شروط', 'موانع', 'خلافات', 'ترجيحـات', 'غرائب', 'تطبيقات'];
 const STYLES = ['مختصر', 'مشروح', 'مقارن', 'فائدة تراثية'];
-const VIEWS = [['feed', 'الرئيسية'], ['bank', 'بنك المعلومات'], ['library', 'المكتبة'], ['reader', 'قراءة'], ['editor', 'محرر المنشورات'],
+const VIEWS = [['chapters', 'الأبواب'], ['feed', 'الفيد'], ['bank', 'بنك المعلومات'], ['library', 'المكتبة'], ['reader', 'قراءة'], ['editor', 'محرر المنشورات'],
     ['publish', 'مركز النشر'], ['review', 'المراجعة'], ['compare', 'مقارنة المذاهب'], ['stats', 'الإحصائيات'], ['settings', 'الإعدادات']];
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -141,6 +141,34 @@ function feedView() {
 function view() {
     const M = DATA.meta, C = M.counts, items = DATA.items;
     switch (S.view) {
+        case 'chapters': {
+            if (S.ch) {
+                const items = DATA.items.filter((x) => x.ch2 === S.ch);
+                const q = S.cq.trim();
+                const f = q ? items.filter((x) => (x.t || '').includes(q) || (x.x || '').includes(q)) : items;
+                const shown = f.slice(0, S.limit);
+                return `
+      <div class="fqh-reader-bar">
+        <button type="button" class="fqh-mini" data-act="chap" data-v="">كل الأبواب</button>
+        <span class="fqh-ref">${esc(S.ch)} — ${nf(f.length)} مادة</span>
+      </div>
+      <input class="fqh-input" type="search" id="cq" value="${esc(S.cq)}" placeholder="ابحث داخل ${esc(S.ch)}…">
+      <ul class="fqh-list">${shown.map((it) => `<li class="fqh-card"><button type="button" class="fqh-card-btn" data-act="details" data-i="${it.i}">
+        <div class="fqh-card-head">${badge(it.m)}<span class="fqh-kind">${esc(it.k || '')}</span><span class="fqh-ref">${it.src === 'kw' ? 'الكويتية ' : ''}ج${it.v} ص${it.p}</span></div>
+        <div class="fqh-card-title">${esc(it.t)}</div>
+        <p class="fqh-card-text">${esc(it.s || it.x)}</p></button></li>`).join('')}</ul>
+      ${f.length > S.limit ? `<div class="fqh-feed-nav"><button type="button" class="fqh-btn sec" data-act="more">المزيد (${nf(f.length - S.limit)} مادة)</button></div>` : ''}`;
+            }
+            const chs = (DATA.meta.chapters || []);
+            return `
+      <h2 class="fqh-h2">أبواب الفقه</h2>
+      <p class="fqh-note">افتح الباب اللي عايزه — كل باب فيه معلوماته بس.</p>
+      <div class="fqh-chap-grid">
+        ${chs.map((c) => `<button type="button" class="fqh-chap" data-act="chap" data-v="${esc(c.name)}">
+          <span class="fqh-chap-name">${esc(c.name)}</span>
+          <span class="fqh-chap-count">${nf(c.count)} مادة</span></button>`).join('')}
+      </div>`;
+        }
         case 'feed': return feedView();
         case 'library': {
             const B = DATA.books || [];
@@ -156,6 +184,7 @@ function view() {
           <div><dt>الفهرس</dt><dd>${b.index ? nf(b.index.length) + ' مصطلحًا' : 'لا يوجد'}</dd></div>
         </dl>
         <button type="button" class="fqh-btn" data-act="read" data-b="${bi}">افتح الكتاب واقرأ</button>
+        ${b.pdfLocal ? `<button type="button" class="fqh-btn sec" data-act="pdf" data-b="${bi}">صفحات PDF (أوفلاين)</button>` : ''}
         ${b.pdf ? `<a class="fqh-btn sec" href="${esc(b.pdf)}" target="_blank" rel="noopener">PDF المجلد الأول (يحتاج إنترنت)</a>` : ''}
         ${b.index ? `<button type="button" class="fqh-btn sec" data-act="bindex" data-b="${bi}">فهرس المصطلحات</button>` : ''}
       </div>`).join('')}
@@ -172,6 +201,19 @@ function view() {
       <div class="fqh-count">${nf(list.length)} مصطلحًا</div>
       <ul class="fqh-list">${list.map((x) => `<li class="fqh-card"><button type="button" class="fqh-card-btn" data-act="jump-pg" data-pg="${x.pg}">
         <div class="fqh-card-head"><span class="fqh-card-title">${esc(x.term)}</span><span class="fqh-ref">ج${x.v} ص${x.p}</span></div></button></li>`).join('')}</ul>
+      <div class="fqh-feed-nav"><button type="button" class="fqh-btn sec" data-act="view" data-v="library">رجوع للمكتبة</button></div>`;
+        }
+        case 'pdfview': {
+            const b = (DATA.books || [])[S.book] || {};
+            return `
+      <h2 class="fqh-h2">${esc(b.title)} — PDF</h2>
+      <div class="fqh-reader-bar">
+        <button type="button" class="fqh-mini" data-act="pvn" data-d="-1">السابق</button>
+        <span class="fqh-ref" id="pvinfo">صفحة ${nf(S.pv)}${S.ptotal ? ' / ' + nf(S.ptotal) : ''}</span>
+        <button type="button" class="fqh-mini" data-act="pvn" data-d="1">التالي</button>
+      </div>
+      <img id="pvi" alt="صفحة الكتاب" style="width:100%;border:1px solid var(--fqh-line);border-radius:12px;background:#fff" src="${esc((b.pdfLocal||'') + String(S.pv).padStart(3,'0') + '.jpg')}">
+      <p class="fqh-note">صفحات الكتاب المصورة كما هي — أوفلاين. التكبير بالسحب على الصفحة.</p>
       <div class="fqh-feed-nav"><button type="button" class="fqh-btn sec" data-act="view" data-v="library">رجوع للمكتبة</button></div>`;
         }
         case 'reader': {
@@ -289,10 +331,13 @@ function render() {
     $('#nav').innerHTML = VIEWS.map(([k, l]) => `<button type="button" class="${S.view === k ? 'on' : ''}" data-act="view" data-v="${k}">${l}</button>`).join('');
     $('#main').innerHTML = view();
     $('#panel').innerHTML = S.sel ? panel(S.sel) : '';
+    if (S.view === 'pdfview') setTimeout(renderPdf, 30);
     const q = $('#q');
     if (q) q.oninput = (e) => { S.q = e.target.value; S.limit = 20; render(); const n = $('#q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
     const cmp = $('#cmp');
     if (cmp) cmp.onchange = (e) => { S.cmp = Number(e.target.value); render(); };
+    const cq = $('#cq');
+    if (cq) cq.oninput = (e) => { S.cq = e.target.value; S.limit = 20; render(); const n = $('#cq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
     const bq = $('#bq');
     if (bq) bq.oninput = (e) => { S.bq = e.target.value; render(); const n = $('#bq'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
     const ed = $('#ed');
@@ -337,6 +382,10 @@ document.addEventListener('click', async (e) => {
     else if (a === 'prev') { S.i = Math.max(0, S.i - 1); S.orig = false; render(); window.scrollTo(0, 0); }
     else if (a === 'toggle-orig') { S.orig = !S.orig; render(); }
     else if (a === 'read') { S.book = Number(el.dataset.b); S.page = 0; S.bq = ''; S.view = 'reader'; render(); window.scrollTo(0, 0); }
+    else if (a === 'pdf') { S.book = Number(el.dataset.b); S.pv = 1; S.view = 'pdfview'; render(); window.scrollTo(0,0); renderPdf(); }
+    else if (a === 'pvn') { S.pv = Math.max(1, S.pv + Number(el.dataset.d)); render(); window.scrollTo(0,0); renderPdf(); }
+    else if (a === 'chap') { S.ch = el.dataset.v || null; S.cq = ''; S.limit = 20; render(); window.scrollTo(0, 0); }
+    else if (a === 'more') { S.limit += 20; render(); }
     else if (a === 'bindex') { S.book = Number(el.dataset.b); S.bq = ''; S.view = 'bindex'; render(); window.scrollTo(0, 0); }
     else if (a === 'jump-pg') { const pg = Number(el.dataset.pg); const b = DATA.books[S.book]; const ix = b.pages.findIndex((x) => x.pg === pg); S.page = ix >= 0 ? ix : 0; S.view = 'reader'; render(); window.scrollTo(0, 0); }
     else if (a === 'page') { S.page = Math.max(0, Math.min((DATA.books[S.book].pages.length - 1), S.page + Number(el.dataset.d))); render(); window.scrollTo(0, 0); }
@@ -368,3 +417,16 @@ function boot() {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 }
 boot();
+
+/* ===== عارض صفحات الكتاب المصورة ===== */
+function renderPdf() {
+    const b = (DATA.books || [])[S.book];
+    const img = document.getElementById('pvi');
+    if (!b || !b.pdfLocal || !img) return;
+    const total = b.pdfPages || 0;
+    S.ptotal = total;
+    const n = Math.min(Math.max(1, S.pv), total || 1);
+    img.src = b.pdfLocal + String(n).padStart(3, '0') + '.jpg';
+    const info = document.getElementById('pvinfo');
+    if (info) info.textContent = `صفحة ${n} / ${total}`;
+}
