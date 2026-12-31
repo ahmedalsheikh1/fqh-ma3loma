@@ -155,7 +155,7 @@ jobs:
           </resources>
           EOF
 
-          cp index.html app.js style.css data.js icon-192.png logo.jpg "$APP/assets/"
+          cp index.html app.js style.css data.js books.js icon-192.png logo.jpg "$APP/assets/"
           cp icon-192.png "$APP/res/mipmap-hdpi/ic_launcher.png"
           cp icon-192.png "$APP/res/mipmap-xhdpi/ic_launcher.png"
           cp icon-192.png "$APP/res/mipmap-xxhdpi/ic_launcher.png"
