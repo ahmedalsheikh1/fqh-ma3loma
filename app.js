@@ -1,36 +1,40 @@
 /* معلومة فقهية — واجهة مستقلة (بدون أي اعتماد خارجي) */
 const $ = (s) => document.querySelector(s);
 let DATA = null;
-const S = { view: 'home', q: '', madhhab: 'الكل', kind: 'الكل', limit: 20, sel: null, cmp: 0, style: 'مختصر', draft: '' };
+const S = { view: 'feed', q: '', madhhab: 'الكل', kind: 'الكل', limit: 20, sel: null, cmp: 0, style: 'مختصر', draft: '', i: 0, orig: false };
 
 const MADHAHIB = ['الكل', 'حنفي', 'مالكي', 'شافعي', 'حنبلي'];
 const KINDS = ['الكل', 'أحكام', 'فوائد', 'ضوابط', 'استثناءات', 'شروط', 'موانع', 'خلافات', 'ترجيحـات', 'غرائب', 'تطبيقات'];
-const KINDS_OK = ['الكل', 'أحكام', 'فوائد', 'ضوابط', 'استثناءات', 'شروط', 'موانع', 'خلافات', 'ترجيحـات', 'غرائب', 'تطبيقات'];
 const STYLES = ['مختصر', 'مشروح', 'مقارن', 'فائدة تراثية'];
-const VIEWS = [['home', 'الرئيسية'], ['library', 'المكتبة'], ['extract', 'الاستخراج'], ['bank', 'بنك المعلومات'],
-    ['editor', 'محرر المنشورات'], ['publish', 'مركز النشر'], ['review', 'المراجعة العلمية'],
-    ['compare', 'مقارنة المذاهب'], ['stats', 'الإحصائيات'], ['settings', 'الإعدادات']];
+const VIEWS = [['feed', 'الرئيسية'], ['bank', 'بنك المعلومات'], ['library', 'المكتبة'], ['editor', 'محرر المنشورات'],
+    ['publish', 'مركز النشر'], ['review', 'المراجعة'], ['compare', 'مقارنة المذاهب'], ['stats', 'الإحصائيات'], ['settings', 'الإعدادات']];
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const nf = (n) => Number(n).toLocaleString('ar-EG');
+const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } },
+};
 
+/* ---------- توليد المنشور من المختصر ---------- */
 function buildPost(it, style, opinions) {
     const M = DATA.meta, L = ['معلومة فقهية!', ''];
     const ref = `المصدر: ${M.book.title} — ${M.book.author.split(' (')[0]}، ج${it.v} ص${it.p}`;
+    const body = it.s || it.x;
     if (style === 'مختصر') {
-        L.push(it.t, '', it.x);
+        L.push(it.t, '', body);
         if (it.hd) L.push('', `قال رسول الله ﷺ: «${it.hd.matn}» [${it.hd.takhrij.replace(/[.،]\s*$/, '')}].`);
         L.push('', ref + '.');
     } else if (style === 'مشروح') {
-        L.push(it.t, '', it.x);
+        L.push(it.t, '', body);
         if (it.hd) L.push('', `قال رسول الله ﷺ: «${it.hd.matn}» [${it.hd.takhrij}].`);
         L.push('', `(${it.ch.join(' ← ')})`, '', `${ref} (المذهب ${it.m}).`);
     } else if (style === 'مقارن') {
         L.push(it.t, '', 'أقوال المذاهب كما في الكتاب:');
-        (opinions || [it]).forEach((o) => L.push(`— المذهب ${o.m}: ${o.x} [ج${o.v} ص${o.p}]`));
+        (opinions || [it]).forEach((o) => L.push(`— المذهب ${o.m}: ${o.s || o.x} [ج${o.v} ص${o.p}]`));
         L.push('', ref + '.');
     } else {
-        L.push(it.t, '', `قال المؤلف رحمه الله: «${it.x}»`, '', ref + '.');
+        L.push(it.t, '', `قال المؤلف رحمه الله: «${body}»`, '', `${ref}.`);
     }
     L.push('', 'والله أعلم', 'والحمد لله رب العالمين', '#تنبيهاتٌ_عامةٌ_في_الفقه', '#معلومة_فقهية');
     return L.join('\n');
@@ -38,76 +42,126 @@ function buildPost(it, style, opinions) {
 
 const badge = (m) => `<span class="fqh-badge fqh-${esc(m)}">${esc(m)}</span>`;
 const stat = (v, l, n) => `<div class="fqh-stat"><div class="fqh-stat-v">${v}</div><div class="fqh-stat-l">${esc(l)}</div><div class="fqh-stat-n">${esc(n || '')}</div></div>`;
-function bars(d, total) {
-    return `<div class="fqh-bars">${Object.entries(d).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
-        `<div class="fqh-bar"><span class="fqh-bar-l">${esc(k)}</span><span class="fqh-bar-t"><span style="width:${Math.round(v / total * 100)}%"></span></span><span class="fqh-bar-v">${nf(v)}</span></div>`).join('')}</div>`;
-}
-const card = (it) => `<li class="fqh-card"><button type="button" class="fqh-card-btn" data-act="open" data-i="${it.i}">
-  <div class="fqh-card-head">${badge(it.m)}<span class="fqh-kind">${esc(it.k)}</span><span class="fqh-card-title">${esc(it.t)}</span><span class="fqh-ref">ج${it.v} ص${it.p}</span></div>
-  <p class="fqh-card-text">${esc(it.x.length > 210 ? it.x.slice(0, 210) + '…' : it.x)}</p>
-  <span class="fqh-status ${it.st === 'موثق نصيًا' ? 'ok' : 'warn'}">${esc(it.st)}</span>${it.dup && it.dup.length ? `<span class="fqh-dup">يشبه ${it.dup.length} معلومة أخرى</span>` : ''}
-</button></li>`;
+const bars = (d, total) => `<div class="fqh-bars">${Object.entries(d).sort((a, b) => b[1] - a[1]).map(([k, v]) =>
+    `<div class="fqh-bar"><span class="fqh-bar-l">${esc(k)}</span><span class="fqh-bar-t"><span style="width:${Math.round(v / total * 100)}%"></span></span><span class="fqh-bar-v">${nf(v)}</span></div>`).join('')}</div>`;
 
-function filtered() {
-    const q = S.q.trim();
-    return DATA.items.filter((it) => (S.madhhab === 'الكل' || it.m === S.madhhab) && (S.kind === 'الكل' || it.k === S.kind)
-        && (!q || it.x.includes(q) || it.t.includes(q)));
+function card(it) {
+    return `<li class="fqh-card"><div class="fqh-card-btn">
+  <div class="fqh-card-head">${badge(it.m)}<span class="fqh-kind">${esc(it.k)}</span><span class="fqh-card-title">${esc(it.t)}</span><span class="fqh-ref">ج${it.v} ص${it.p}</span></div>
+  <p class="fqh-card-text">${esc(it.s || it.x)}</p>
+  <div class="fqh-card-actions">
+    <button type="button" class="fqh-mini" data-act="open" data-i="${it.i}">التفاصيل</button>
+    <button type="button" class="fqh-mini" data-act="copy-one" data-i="${it.i}">انسخ كبوست</button>
+  </div></div></li>`;
+}
+
+/* ---------- الفيد ---------- */
+function feedOrder() {
+    // الأدلة أولًا ثم الباقي، وكل قسم موزّع على الموضوعات والمذاهب
+    const withDal = DATA.items.filter((i) => i.dal);
+    const without = DATA.items.filter((i) => !i.dal);
+    const mix = (items) => {
+        const byTopic = new Map();
+        items.forEach((it) => { const k = it.t + '|' + it.m; if (!byTopic.has(k)) byTopic.set(k, []); byTopic.get(k).push(it); });
+        const buckets = Array.from(byTopic.values());
+        let seed = 20261231;
+        const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+        for (let i = buckets.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [buckets[i], buckets[j]] = [buckets[j], buckets[i]]; }
+        const out = [];
+        let more = true, round = 0;
+        while (more && out.length < items.length) {
+            more = false;
+            for (const b of buckets) { if (b[round]) { out.push(b[round]); more = true; } }
+            round++;
+            if (round > 200) break;
+        }
+        return out;
+    };
+    return mix(withDal).concat(mix(without));
+}
+
+function feedOrderOld() {
+    const items = DATA.items;
+    const byTopic = new Map();
+    items.forEach((it) => { const k = it.t + '|' + it.m; if (!byTopic.has(k)) byTopic.set(k, []); byTopic.get(k).push(it); });
+    const buckets = Array.from(byTopic.values());
+    let seed = 20261231;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    for (let i = buckets.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [buckets[i], buckets[j]] = [buckets[j], buckets[i]]; }
+    const out = [];
+    let more = true, round = 0;
+    while (more && out.length < 1500) {
+        more = false;
+        for (const b of buckets) {
+            if (b[round]) { out.push(b[round]); more = true; }
+        }
+        round++;
+        if (round > 40) break;
+    }
+    return out;
+}
+let FEED = null;
+
+function feedView() {
+    if (!FEED) FEED = feedOrder();
+    const seen = new Set(store.get('fqh_seen', []));
+    if (S.i === 0 && store.get('fqh_pos', null) !== null) S.i = store.get('fqh_pos', 0);
+    const it = FEED[S.i % FEED.length];
+    store.set('fqh_pos', S.i);
+    if (!it) return '<p>لا توجد معلومات.</p>';
+    seen.add(it.i); store.set('fqh_seen', Array.from(seen).slice(-2000));
+    const ops = DATA.items.filter((x) => x.g === it.g);
+    return `
+  <div class="fqh-feed">
+    <div class="fqh-feed-meta">معلومة ${nf(S.i + 1)} من ${nf(FEED.length)}</div>
+    <div class="fqh-feed-card" id="feedcard">
+      <div class="fqh-card-head">${badge(it.m)}<span class="fqh-kind">${esc(it.k)}</span><span class="fqh-ref">ج${it.v} ص${it.p}</span></div>
+      <h2 class="fqh-feed-title">${esc(it.t)}</h2>
+      <p class="fqh-feed-text">${esc(it.s || it.x)}</p>
+      ${it.dal
+                ? `<div class="fqh-dal"><span class="fqh-dal-l">${it.dal.t === 'ayah' ? 'الدليل — آية' : 'الدليل — حديث'}</span>
+             <p>${it.dal.t === 'ayah' ? esc(it.dal.x) : '«' + esc(it.dal.x) + '»'}</p>
+             ${it.dal.r ? `<div class="fqh-ref">${esc(it.dal.r)}</div>` : ''}</div>`
+                : `<div class="fqh-dal none"><span class="fqh-dal-l">الدليل</span><p>بدون دليل مذكور في المصدر.</p></div>`}
+      <p class="fqh-note">صياغة تحريرية مقتصرة من نص الكتاب — النص الكامل بالزر تحت.</p>
+      <div class="fqh-feed-actions">
+        <button type="button" class="fqh-btn" data-act="copy-one" data-i="${it.i}">انسخ كبوست</button>
+        <button type="button" class="fqh-btn sec" data-act="toggle-orig">النص الأصلي</button>
+      </div>
+      ${S.orig ? `<div class="fqh-orig"><p>${esc(it.x)}</p><div class="fqh-ref">${esc(it.ch.join(' ← '))} — ج${it.v} ص${it.p}</div></div>` : ''}
+    </div>
+    <div class="fqh-feed-nav">
+      <button type="button" class="fqh-btn sec" data-act="prev">السابق</button>
+      <button type="button" class="fqh-btn sec" data-act="details">تفاصيل المسألة (${ops.length} أقوال)</button>
+      <button type="button" class="fqh-btn" data-act="next">التالي</button>
+    </div>
+  </div>`;
 }
 
 function view() {
-    const M = DATA.meta, C = M.counts;
-    const items = DATA.items;
+    const M = DATA.meta, C = M.counts, items = DATA.items;
     switch (S.view) {
-        case 'home': return `
-      <h2 class="fqh-h2">محرك الاستخراج</h2>
-      <div class="fqh-stats">
-        ${stat(nf(C.records), 'معلومة مستخرجة', 'من ٢٬٢٣٠ صفحة')}
-        ${stat(nf(C.verified), 'موثقة نصيًا', Math.round(C.verified / C.records * 100) + '% اجتازت التحقق')}
-        ${stat(nf(C.posts), 'منشورات جاهزة', 'في طابور النشر')}
-        ${stat(nf(C.masail), 'مسألة', nf(C.groups) + ' موضعًا')}
-      </div>
-      <h2 class="fqh-h2">حالة الخط</h2>
-      <ul class="fqh-pipe">${M.pipeline.map((p) => `<li><span class="fqh-dot ${p.state.startsWith('تم') ? 'ok' : 'wait'}"></span><span class="fqh-pipe-n">${esc(p.name)}</span><span class="fqh-pipe-s">${esc(p.state)}</span><span class="fqh-pipe-note">${esc(p.note)}</span></li>`).join('')}</ul>
-      <h2 class="fqh-h2">آخر ما دخل بنك المعلومات</h2>
-      <ul class="fqh-list">${items.slice(-5).reverse().map(card).join('')}</ul>`;
+        case 'feed': return feedView();
         case 'library': return `
-      <h2 class="fqh-h2">الكتاب المستورد</h2>
-      <dl class="fqh-facts">
-        <div><dt>الكتاب</dt><dd>${esc(M.book.title)}</dd></div>
-        <div><dt>المؤلف</dt><dd>${esc(M.book.author)}</dd></div>
-        <div><dt>الناشر والطبعة</dt><dd>${esc(M.book.publisher)} — ${esc(M.book.edition)}</dd></div>
-        <div><dt>الأجزاء</dt><dd>${M.book.volumes} — ${esc(M.book.pageNumbering)}</dd></div>
-        <div><dt>حالة النص</dt><dd>${esc(M.book.state)}</dd></div>
-        <div><dt>الصفحات المفهرسة</dt><dd>${nf(2230)}</dd></div>
-        <div><dt>المعلومات المستخرجة</dt><dd>${nf(C.records)}</dd></div>
-        <div><dt>حالة المعالجة</dt><dd>مفهرس ومستخرج</dd></div>
-      </dl>
-      <h2 class="fqh-h2">موصلات المصادر</h2>
-      <ul class="fqh-conn">
-        <li><b>المكتبة الشاملة (تصدير نصي)</b><span>متاح — مستخدم الآن</span></li>
-        <li><b>دار الإفتاء المصرية — مكتبة الفتاوى</b><span>مصدر خارجي (حقوق دار الإفتاء)</span></li>
-        <li><b>أرشيف الإنترنت (نصوص و PDF)</b><span>متاح</span></li>
-        <li><b>المكتبة الوقفية</b><span>يحتاج تنزيل يدوي</span></li>
-      </ul>
-      <div class="fqh-callout"><b>إضافة كتاب جديد</b><p>كل كتاب يدخل ببطاقة: المؤلف، المذهب، الطبعة، حالة النص، ثم يُفهرس إلى صفحات ويُستخرج منه. الكتب المصورة تحتاج OCR ومراجعة بشرية قبل الاعتماد.</p></div>`;
-        case 'extract': return `
-      <h2 class="fqh-h2">تشغيل عملية استخراج</h2>
-      <dl class="fqh-facts">
-        <div><dt>الكتاب</dt><dd>${esc(M.book.title)}</dd></div>
-        <div><dt>المدى</dt><dd>كل الأجزاء (١–٥)</dd></div>
-        <div><dt>المذاهب</dt><dd>الأربعة</dd></div>
-        <div><dt>أنواع المعلومات</dt><dd>١٠ أنواع</dd></div>
-      </dl>
-      <div class="fqh-chips">${KINDS_OK.slice(1).map((k) => `<button type="button" class="fqh-chip ${S.kind === k ? 'on' : ''}" data-act="kind" data-v="${k}">${k}</button>`).join('')}</div>
-      <div class="fqh-count">${nf(S.kind === 'الكل' ? items.length : items.filter((i) => i.k === S.kind).length)} معلومة من نوع «${esc(S.kind)}» في الكتاب.</div>
-      <ul class="fqh-list">${items.filter((i) => S.kind === 'الكل' || i.k === S.kind).slice(0, 6).map(card).join('')}</ul>`;
+      <h2 class="fqh-h2">الكتب في التطبيق</h2>
+      <div class="fqh-book">
+        <div class="fqh-book-title">${esc(M.book.title)}</div>
+        <div class="fqh-book-meta">${esc(M.book.author)}</div>
+        <dl class="fqh-facts">
+          <div><dt>الناشر والطبعة</dt><dd>${esc(M.book.publisher)} — ${esc(M.book.edition)}</dd></div>
+          <div><dt>الأجزاء</dt><dd>${M.book.volumes} — ${esc(M.book.pageNumbering)}</dd></div>
+          <div><dt>الصفحات المفهرسة</dt><dd>${nf(2230)}</dd></div>
+          <div><dt>المعلومات المستخرجة</dt><dd>${nf(C.records)}</dd></div>
+        </dl>
+      </div>
+      <div class="fqh-callout"><b>قيد الإضافة</b><p>«موسوعة الفقه على المذاهب الأربعة» للدكتور ياسر النجار (٢٤ مجلدًا، تراث ٣٠٠٦٥) و«الفقه الواضح من الكتاب والسنة على المذاهب الأربعة» لمحمد بكر إسماعيل — جاري إدخالهما نصًا مفهرسًا بالجزء والصفحة مع شاشة قراءة.</p></div>`;
         case 'bank': {
             const f = filtered();
             return `
       <h2 class="fqh-h2">بنك المعلومات</h2>
-      <input class="fqh-input" type="search" id="q" value="${esc(S.q)}" placeholder="ابحث في نصوص الأقوال… مثال: القنوت، صلاة الكسوف" aria-label="بحث">
+      <input class="fqh-input" type="search" id="q" value="${esc(S.q)}" placeholder="ابحث…" aria-label="بحث">
       <div class="fqh-chips">${MADHAHIB.map((m) => `<button type="button" class="fqh-chip ${S.madhhab === m ? 'on' : ''}" data-act="madh" data-v="${m}">${m === 'الكل' ? 'كل المذاهب' : m}</button>`).join('')}</div>
-      <div class="fqh-chips">${KINDS_OK.map((k) => `<button type="button" class="fqh-chip ${S.kind === k ? 'on' : ''}" data-act="kind" data-v="${k}">${k}</button>`).join('')}</div>
+      <div class="fqh-chips">${KINDS.map((k) => `<button type="button" class="fqh-chip ${S.kind === k ? 'on' : ''}" data-act="kind" data-v="${k}">${k}</button>`).join('')}</div>
       <div class="fqh-count">${nf(f.length)} معلومة</div>
       <ul class="fqh-list">${f.slice(0, S.limit).map(card).join('')}</ul>
       ${f.length > S.limit ? `<button type="button" class="fqh-more-btn" data-act="more">عرض المزيد (${nf(f.length - S.limit)} متبقية)</button>` : ''}`;
@@ -120,30 +174,26 @@ function view() {
             return `
       <h2 class="fqh-h2">اختر المعلومة</h2>
       <input class="fqh-input" type="search" id="q" value="${esc(S.q)}" placeholder="ابحث لاختيار معلومة…" aria-label="بحث">
-      <div class="fqh-chips">${picks.map((p) => `<button type="button" class="fqh-chip ${p.i === it.i ? 'on' : ''}" data-act="pick" data-i="${p.i}">${esc(p.t.slice(0, 18))} · ج${p.v} ص${p.p}</button>`).join('')}</div>
+      <div class="fqh-chips">${picks.map((p) => `<button type="button" class="fqh-chip ${p.i === it.i ? 'on' : ''}" data-act="pick" data-i="${p.i}">${esc(p.t.slice(0, 16))} · ج${p.v} ص${p.p}</button>`).join('')}</div>
       <h2 class="fqh-h2">نمط الصياغة</h2>
       <div class="fqh-chips">${STYLES.map((s) => `<button type="button" class="fqh-chip ${S.style === s ? 'on' : ''}" data-act="style" data-v="${s}">${s}</button>`).join('')}</div>
       <h2 class="fqh-h2">المنشور</h2>
-      <textarea class="fqh-editor" id="ed" rows="18">${esc(body)}</textarea>
-      <div class="fqh-copy-row"><button type="button" class="fqh-btn" data-act="copy" data-i="${it.i}">انسخ المنشور</button><span class="fqh-muted">النص الأصلي محفوظ في بنك المعلومات، والتعديل هنا على صياغة المنشور فقط.</span></div>`;
+      <textarea class="fqh-editor" id="ed" rows="16">${esc(body)}</textarea>
+      <div class="fqh-copy-row"><button type="button" class="fqh-btn" data-act="copy" data-i="${it.i}">انسخ المنشور</button><span class="fqh-muted">المختصر صياغة تحريرية من نص الكتاب، والأصل محفوظ في بنك المعلومات.</span></div>`;
         }
         case 'publish': return `
       <h2 class="fqh-h2">إعدادات النشر</h2>
       <div class="fqh-field"><span>عدد المنشورات يوميًا</span><input type="number" min="1" max="15" value="3"></div>
       <div class="fqh-field"><span>مواعيد النشر</span><div class="fqh-chips"><span class="fqh-chip on">08:30</span><span class="fqh-chip on">14:00</span><span class="fqh-chip on">20:30</span></div></div>
-      <div class="fqh-field"><span>صورة مع كل منشور</span><div class="fqh-chips"><span class="fqh-chip on">نعم</span><span class="fqh-chip">لا</span></div></div>
-      <div class="fqh-field"><span>سياسة الاعتماد</span><div class="fqh-chips"><span class="fqh-chip on">مراجعة يدوية</span><span class="fqh-chip">تلقائي للموثق</span></div></div>
-      <div class="fqh-callout warn"><b>النشر متوقف</b><p>ربط صفحة فيسبوك يحتاج توكن Meta Graph API وصلاحية إدارة الصفحة والنشر. الطابور والجدولة جاهزان، والنشر الفعلي يبدأ بعد الربط واعتماد أول دفعة.</p></div>
+      <div class="fqh-callout warn"><b>النشر متوقف</b><p>يحتاج توكن صفحة فيسبوك (Meta Graph API). الطابور والجدولة جاهزان.</p></div>
       <h2 class="fqh-h2">طابور النشر</h2>
       <table class="fqh-table"><thead><tr><th>المنشور</th><th>الموعد</th><th>الحالة</th></tr></thead><tbody>
-      ${DATA.queue.slice(0, 12).map((r) => `<tr><td>#${r.post}</td><td>${esc(r.at)}</td><td>${esc(r.state)}</td></tr>`).join('')}
-      </tbody></table>
-      <p class="fqh-muted">سجل النشر فارغ حتى الآن: لا يوجد منشور على فيسبوك بعد.</p>`;
+      ${DATA.queue.slice(0, 12).map((r) => `<tr><td>#${r.post}</td><td>${esc(r.at)}</td><td>${esc(r.state)}</td></tr>`).join('')}</tbody></table>`;
         case 'review': {
             const rev = items.filter((i) => i.st === 'يحتاج مراجعة');
-            return `<h2 class="fqh-h2">مركز المراجعة العلمية</h2>
+            return `<h2 class="fqh-h2">المراجعة العلمية</h2>
       <div class="fqh-stats">${stat(nf(C.verified), 'موثق نصيًا', '')}${stat(nf(rev.length), 'يحتاج مراجعة', '')}${stat(nf(C.rejected), 'مرفوض', '')}${stat(nf(C.dupPairs), 'مكرر مرشح', '')}</div>
-      <div class="fqh-callout warn"><b>لماذا يحتاج مراجعة</b><p>المحرك يرفض النشر تلقائيًا إذا لم يجد النص في صفحته، أو لم تكن نسبة القول للمذهب مطابقة لموضعه، أو كان النص قصيرًا لا يستقل بمعناه، أو مقطوعًا في نهاية صفحة، أو ورد فيه حديث بلا تخريج في المصدر.</p></div>
+      <div class="fqh-callout warn"><b>لماذا يحتاج مراجعة</b><p>إذا لم يوجد النص في صفحته، أو لم تكن نسبة القول للمذهب مطابقة، أو كان النص قصيرًا أو مقطوعًا، أو ورد فيه حديث بلا تخريج.</p></div>
       <ul class="fqh-list">${rev.slice(0, 12).map(card).join('')}</ul>`;
         }
         case 'compare': {
@@ -155,21 +205,17 @@ function view() {
       <div class="fqh-select"><span>المسألة</span><select id="cmp">${groups.map((x, n) => `<option value="${n}" ${n === S.cmp ? 'selected' : ''}>${esc(x[0].t)} — ج${x[0].v} ص${x[0].p}</option>`).join('')}</select></div>
       <div class="fqh-compare">${['حنفي', 'مالكي', 'شافعي', 'حنبلي'].map((m) => {
                 const it = g.find((x) => x.m === m);
-                return `<div class="fqh-cmp-col"><div class="fqh-cmp-head">${m}</div>${it ? `<p>${esc(it.x)}</p><div class="fqh-ref">ج${it.v} ص${it.p}</div><button type="button" class="fqh-btn sec" data-act="copy-one" data-i="${it.i}">انسخ كبوست</button>` : '<p class="fqh-muted">لا يوجد قول مستخرج في هذه المسألة.</p>'}</div>`;
+                return `<div class="fqh-cmp-col"><div class="fqh-cmp-head">${m}</div>${it ? `<p>${esc(it.s || it.x)}</p><div class="fqh-ref">ج${it.v} ص${it.p}</div><button type="button" class="fqh-btn sec" data-act="copy-one" data-i="${it.i}">انسخ كبوست</button>` : '<p class="fqh-muted">لا يوجد قول مستخرج هنا.</p>'}</div>`;
             }).join('')}</div>
-      <p class="fqh-muted">عدم ظهور قول لمذهب في المسألة لا يعني الإجماع، وإنما يعني عدم استخراجه من هذا الكتاب.</p>`;
+      <p class="fqh-muted">عدم ظهور قول لمذهب لا يعني الإجماع، وإنما عدم استخراجه من هذا الكتاب.</p>`;
         }
         case 'stats': return `<h2 class="fqh-h2">توزيع المعلومات</h2>
       <h3 class="fqh-h3">بحسب المذهب</h3>${bars(C.byMadhhab, C.records)}
       <h3 class="fqh-h3">بحسب نوع المعلومة</h3>${bars(C.byKind, C.records)}
-      <h3 class="fqh-h3">بحسب الجزء</h3>${bars(C.byVolume, C.records)}
-      <h2 class="fqh-h2">أرقام</h2>
-      <dl class="fqh-facts"><div><dt>معلومات مستخرجة</dt><dd>${nf(C.records)}</dd></div><div><dt>موثقة نصيًا</dt><dd>${nf(C.verified)}</dd></div><div><dt>تحتاج مراجعة</dt><dd>${nf(C.review)}</dd></div><div><dt>فيها حديث بتخريج</dt><dd>${nf(C.withHadith)}</dd></div><div><dt>منشورات جاهزة</dt><dd>${nf(C.posts)}</dd></div><div><dt>أزواج متشابهة</dt><dd>${nf(C.dupPairs)}</dd></div></dl>`;
-        case 'settings': return `<h2 class="fqh-h2">إعدادات التطبيق</h2>
+      <h3 class="fqh-h3">بحسب الجزء</h3>${bars(C.byVolume, C.records)}`;
+        case 'settings': return `<h2 class="fqh-h2">الإعدادات</h2>
       <dl class="fqh-facts"><div><dt>اسم التطبيق</dt><dd>معلومة فقهية</dd></div><div><dt>المشرف</dt><dd>أحمد فتح الله الشيخ — باحث ماجستير في الشريعة الإسلامية - جامعة الأزهر</dd></div><div><dt>المصدر الحالي</dt><dd>${esc(M.book.title)}</dd></div><div><dt>لغة الواجهة</dt><dd>العربية (RTL)</dd></div></dl>
-      <div class="fqh-callout warn"><b>النشر</b><p>النشر على فيسبوك يحتاج ربط الصفحة بتوكن Meta Graph API وصلاحية إدارة الصفحة والنشر. كل شيء جاهز حتى بوابة الاعتماد والجدولة، والنشر الحقيقي معطّل حتى يصل التوكن.</p></div>
-      <p>الترتيب المتبع: قاعدة البيانات والمكتبة، ثم محرك الاستخراج، ثم التحرير والتحقق والتكرار، ثم النشر والتصميم، ثم التوسع في المصادر.</p>
-      <p class="fqh-muted">النسخة المستقلة: تعمل أوفلاين بالكامل، والبيانات مدمجة في الملف. آخر تحديث للبيانات: ${esc(M.generated || '2026-12-31')}.</p>`;
+      <div class="fqh-callout warn"><b>النشر</b><p>النشر على فيسبوك يحتاج ربط الصفحة بتوكن Meta Graph API.</p></div>`;
     }
     return '';
 }
@@ -185,16 +231,15 @@ function panel(it) {
     <div class="fqh-dialog-inner">
       <div class="fqh-dialog-bar"><span class="fqh-chain">${esc((it.ch || []).join(' ← '))}</span><button type="button" class="fqh-close" data-act="close" aria-label="إغلاق">×</button></div>
       <h2 class="fqh-dialog-title">${esc(it.t)}</h2>
-      <div class="fqh-op-head">${badge(it.m)}<span class="fqh-kind">${esc(it.k)}</span><span class="fqh-ref">ج${it.v} ص${it.p}</span><span class="fqh-status ${it.st === 'موثق نصيًا' ? 'ok' : 'warn'}">${esc(it.st)}</span></div>
-      <p class="fqh-op-text">${esc(it.x)}</p>
+      <div class="fqh-op-head">${badge(it.m)}<span class="fqh-kind">${esc(it.k)}</span><span class="fqh-ref">ج${it.v} ص${it.p}</span></div>
+      <p class="fqh-op-text"><b>المختصر:</b> ${esc(it.s || it.x)}</p>
+      <p class="fqh-note">صياغة تحريرية مقتصرة من نص الكتاب.</p>
+      <details class="fqh-details"><summary>النص الأصلي الكامل</summary><p>${esc(it.x)}</p></details>
       ${it.hd ? `<p class="fqh-main">«${esc(it.hd.matn)}» — ${esc(it.hd.takhrij)}</p>` : ''}
       <h3 class="fqh-h3">فحص التوثيق</h3>
       <ul class="fqh-checks">${labels.map((l, n) => `<li class="${ck[n] === null ? 'na' : ck[n] ? 'ok' : 'no'}"><span>${ck[n] === null ? '—' : ck[n] ? '✓' : '✕'}</span>${esc(l)}</li>`).join('')}</ul>
-      ${ops.length > 1 ? `<h3 class="fqh-h3">أقوال باقي المذاهب في هذا الموضع (${ops.length})</h3><p class="fqh-muted">عدم وجود قول لمذهب هنا لا يعني الإجماع؛ يعني أن المحرك لم يستخرج قولًا له في هذا الموضع من هذا الكتاب.</p>
-        <ul class="fqh-opinions">${ops.filter((o) => o.i !== it.i).map((o) => `<li class="fqh-op"><div class="fqh-op-head">${badge(o.m)}<span class="fqh-ref">ج${o.v} ص${o.p}</span></div><p class="fqh-op-text">${esc(o.x)}</p></li>`).join('')}</ul>` : ''}
-      <h3 class="fqh-h3">محرر المنشور</h3>
-      <div class="fqh-chips">${STYLES.map((s) => `<button type="button" class="fqh-chip ${S.style === s ? 'on' : ''}" data-act="style" data-v="${s}">${s}</button>`).join('')}</div>
-      <pre class="fqh-post-pre">${esc(body)}</pre>
+      ${ops.length > 1 ? `<h3 class="fqh-h3">أقوال باقي المذاهب في هذا الموضع (${ops.length})</h3>
+        <ul class="fqh-opinions">${ops.filter((o) => o.i !== it.i).map((o) => `<li class="fqh-op"><div class="fqh-op-head">${badge(o.m)}<span class="fqh-ref">ج${o.v} ص${o.p}</span></div><p class="fqh-op-text">${esc(o.s || o.x)}</p></li>`).join('')}</ul>` : ''}
       <div class="fqh-copy-row"><button type="button" class="fqh-btn" data-act="copy" data-i="${it.i}">انسخ المنشور</button></div>
     </div>
   </div></div>`;
@@ -204,14 +249,23 @@ function render() {
     $('#nav').innerHTML = VIEWS.map(([k, l]) => `<button type="button" class="${S.view === k ? 'on' : ''}" data-act="view" data-v="${k}">${l}</button>`).join('');
     $('#main').innerHTML = view();
     $('#panel').innerHTML = S.sel ? panel(S.sel) : '';
-    if (S.view === 'bank' || S.view === 'editor') {
-        const q = $('#q');
-        if (q) q.oninput = (e) => { S.q = e.target.value; S.limit = 20; render(); const n = $('#q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
-    }
+    const q = $('#q');
+    if (q) q.oninput = (e) => { S.q = e.target.value; S.limit = 20; render(); const n = $('#q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
     const cmp = $('#cmp');
     if (cmp) cmp.onchange = (e) => { S.cmp = Number(e.target.value); render(); };
     const ed = $('#ed');
     if (ed) ed.oninput = (e) => { S.draft = e.target.value; };
+    const fc = $('#feedcard');
+    if (fc) {
+        let x0 = null;
+        fc.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+        fc.addEventListener('touchend', (e) => {
+            if (x0 === null) return;
+            const dx = e.changedTouches[0].clientX - x0;
+            if (Math.abs(dx) > 60) { S.i += dx < 0 ? 1 : -1; S.orig = false; render(); }
+            x0 = null;
+        }, { passive: true });
+    }
 }
 
 async function copyText(t) {
@@ -229,7 +283,7 @@ document.addEventListener('click', async (e) => {
     const el = e.target.closest('[data-act]');
     if (!el) return;
     const a = el.dataset.act;
-    if (a === 'view') { S.view = el.dataset.v; S.sel = null; render(); window.scrollTo(0, 0); }
+    if (a === 'view') { S.view = el.dataset.v; S.sel = null; S.orig = false; render(); window.scrollTo(0, 0); }
     else if (a === 'madh') { S.madhhab = el.dataset.v; S.limit = 20; render(); }
     else if (a === 'kind') { S.kind = el.dataset.v; S.limit = 20; render(); }
     else if (a === 'more') { S.limit += 40; render(); }
@@ -237,21 +291,32 @@ document.addEventListener('click', async (e) => {
     else if (a === 'close') { if (e.target === el || el.classList.contains('fqh-close')) { S.sel = null; render(); } }
     else if (a === 'style') { S.style = el.dataset.v; S.draft = ''; render(); }
     else if (a === 'pick') { S.sel = DATA.items.find((x) => x.i === Number(el.dataset.i)); S.draft = ''; render(); }
+    else if (a === 'next') { S.i += 1; S.orig = false; render(); window.scrollTo(0, 0); }
+    else if (a === 'prev') { S.i = Math.max(0, S.i - 1); S.orig = false; render(); window.scrollTo(0, 0); }
+    else if (a === 'toggle-orig') { S.orig = !S.orig; render(); }
+    else if (a === 'details') {
+        const it = FEED[S.i % FEED.length];
+        S.sel = DATA.items.find((x) => x.i === it.i); render();
+    }
     else if (a === 'copy' || a === 'copy-one') {
         const it = DATA.items.find((x) => x.i === Number(el.dataset.i));
         const ops = DATA.items.filter((x) => x.g === it.g);
         const ok = await copyText(buildPost(it, S.style, ops));
         el.textContent = ok ? 'تم النسخ ✓' : 'تعذّر النسخ';
-        setTimeout(() => { el.textContent = 'انسخ المنشور'; }, 2000);
+        setTimeout(() => { render(); }, 1800);
     }
 });
 
 function boot() {
     DATA = window.FIQH_DATA;
     if (!DATA) { document.getElementById('main').innerHTML = '<p>تعذّر تحميل البيانات.</p>'; return; }
+    const pos = store.get('fqh_pos', null);
+    if (pos === null) {
+        FEED = feedOrder();
+        const nDal = DATA.items.filter((i) => i.dal).length;
+        S.i = nDal > 20 ? Math.floor(Math.random() * nDal) : Math.floor(Math.random() * 300);
+    } else { S.i = pos; }
     render();
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('sw.js').catch(() => { });
-    }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
 }
 boot();

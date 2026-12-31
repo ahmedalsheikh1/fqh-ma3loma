@@ -466,3 +466,25 @@ body{font-family:'Noto Sans Arabic','Segoe UI',system-ui,sans-serif;background:v
 .fqh-op-text{margin:0;font-size:14.5px;line-height:1.8}
 .fqh-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 @media(min-width:900px){.fqh-list{grid-template-columns:1fr 1fr}.fqh-compare{grid-template-columns:1fr 1fr}.fqh-stats{grid-template-columns:repeat(4,1fr)}}
+
+/* ===== الفيد ===== */
+.fqh-feed{display:flex;flex-direction:column;gap:12px}
+.fqh-feed-meta{font-size:12px;color:var(--fqh-muted);text-align:center}
+.fqh-feed-card{border:1px solid var(--fqh-line);border-radius:18px;background:#fff;padding:18px;box-shadow:0 2px 14px rgba(59,12,84,.07)}
+.fqh-feed-title{font-size:20px;color:var(--fqh-purple);margin:8px 0 10px;line-height:1.5}
+.fqh-feed-text{font-size:17px;line-height:2;margin:0 0 12px;color:var(--fqh-ink)}
+.fqh-feed-hadith{font-size:15px;line-height:1.9;color:#4a3f52;margin:0 0 10px}
+.fqh-note{font-size:11.5px;color:var(--fqh-muted);margin:6px 0 12px}
+.fqh-dal{background:var(--fqh-cream);border:1px solid #e6d7b8;border-radius:12px;padding:10px 12px;margin:10px 0}
+.fqh-dal.none{background:#f7f5f8;border-color:var(--fqh-line)}
+.fqh-dal-l{font-size:11.5px;color:var(--fqh-gold);font-weight:700;display:block;margin-bottom:4px}
+.fqh-dal p{margin:0;font-size:15px;line-height:1.9}
+.fqh-feed-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.fqh-feed-nav{display:flex;gap:8px;justify-content:space-between}
+.fqh-orig{border-top:1px dashed var(--fqh-line);margin-top:12px;padding-top:10px;font-size:13.5px;line-height:1.9;color:#4a3f52}
+.fqh-card-actions{display:flex;gap:8px;margin-top:8px}
+.fqh-mini{font:inherit;font-size:12.5px;padding:6px 12px;border-radius:999px;border:1px solid var(--fqh-purple);background:#fff;color:var(--fqh-purple);cursor:pointer}
+.fqh-book{border:1px solid var(--fqh-line);border-radius:14px;padding:14px;background:#fff;margin-bottom:12px}
+.fqh-book-title{font-weight:700;color:var(--fqh-purple);font-size:16px}
+.fqh-book-meta{font-size:12.5px;color:var(--fqh-muted);margin:4px 0 10px}
+.fqh-details summary{cursor:pointer;font-size:13px;color:var(--fqh-purple);font-weight:700;margin:8px 0}
