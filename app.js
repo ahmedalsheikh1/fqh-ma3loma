@@ -239,7 +239,7 @@ function view() {
       <h3 class="fqh-h3">بحسب نوع المعلومة</h3>${bars(C.byKind, C.records)}
       <h3 class="fqh-h3">بحسب الجزء</h3>${bars(C.byVolume, C.records)}`;
         case 'settings': return `<h2 class="fqh-h2">الإعدادات</h2>
-      <dl class="fqh-facts"><div><dt>اسم التطبيق</dt><dd>معلومة فقهية</dd></div><div><dt>المشرف</dt><dd>أحمد فتح الله الشيخ — باحث ماجستير في الشريعة الإسلامية - جامعة الأزهر</dd></div><div><dt>المصدر الحالي</dt><dd>${esc(M.book.title)}</dd></div><div><dt>لغة الواجهة</dt><dd>العربية (RTL)</dd></div></dl>
+      <dl class="fqh-facts"><div><dt>اسم التطبيق</dt><dd>معلومة فقهية</dd></div><div><dt>المشرف</dt><dd>أحمد فتح الله الشيخ — باحث ماجستير في الشريعة الإسلامية - جامعة الأزهر</dd></div><div><dt>المصادر</dt><dd>${(M.sources || [{ name: M.book.title, records: M.counts.records }]).map((s2) => esc(s2.name) + ' — ' + nf(s2.records) + ' مادة').join(' · ')}</dd></div><div><dt>لغة الواجهة</dt><dd>العربية (RTL)</dd></div></dl>
       <div class="fqh-callout warn"><b>النشر</b><p>النشر على فيسبوك يحتاج ربط الصفحة بتوكن Meta Graph API.</p></div>`;
     }
     return '';
