@@ -55,8 +55,8 @@ jobs:
                   applicationId 'com.ahmedalsheikh.fqh'
                   minSdk 24
                   targetSdk 34
-                  versionCode 13
-                  versionName '1.0.12'
+                  versionCode 14
+                  versionName '1.0.13'
               }
               buildTypes {
                   release {
@@ -155,11 +155,7 @@ jobs:
           </resources>
           EOF
 
-          cp index.html app.js style.css data.js books.js icon-192.png logo.jpg "$APP/assets/"
-          mkdir -p "$APP/assets/pages/k1"
-          if [ -f pages-k1-a.zip ]; then unzip -o -q pages-k1-a.zip -d "$APP/assets/pages/k1"; fi
-          if [ -f pages-k1-b.zip ]; then unzip -o -q pages-k1-b.zip -d "$APP/assets/pages/k1"; fi
-          ls "$APP/assets/pages/k1" | wc -l
+          cp index.html app.js style.css data.js icon-192.png logo.jpg "$APP/assets/"
           cp icon-192.png "$APP/res/mipmap-hdpi/ic_launcher.png"
           cp icon-192.png "$APP/res/mipmap-xhdpi/ic_launcher.png"
           cp icon-192.png "$APP/res/mipmap-xxhdpi/ic_launcher.png"
