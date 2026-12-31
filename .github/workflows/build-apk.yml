@@ -55,8 +55,8 @@ jobs:
                   applicationId 'com.ahmedalsheikh.fqh'
                   minSdk 24
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 2
+                  versionName '1.0.1'
               }
               buildTypes {
                   release {
@@ -118,6 +118,8 @@ jobs:
                   s.setDomStorageEnabled(true);
                   s.setAllowFileAccess(true);
                   s.setAllowContentAccess(true);
+                  s.setAllowFileAccessFromFileURLs(true);
+                  s.setAllowUniversalAccessFromFileURLs(true);
                   s.setTextZoom(100);
                   web.setWebViewClient(new WebViewClient());
                   web.loadUrl("file:///android_asset/index.html");
@@ -153,7 +155,7 @@ jobs:
           </resources>
           EOF
 
-          cp index.html app.js style.css data.json "$APP/assets/"
+          cp index.html app.js style.css data.js icon-192.png logo.jpg "$APP/assets/"
           cp icon-192.png "$APP/res/mipmap-hdpi/ic_launcher.png"
           cp icon-192.png "$APP/res/mipmap-xhdpi/ic_launcher.png"
           cp icon-192.png "$APP/res/mipmap-xxhdpi/ic_launcher.png"
