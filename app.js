@@ -448,7 +448,7 @@ document.addEventListener('click', async (e) => {
 
 function boot() {
     DATA = window.FIQH_DATA;
-    if (window.FIQH_ITEMS_A) DATA.items = window.FIQH_ITEMS_A.concat(window.FIQH_ITEMS_B || []);
+    if (window.FIQH_ITEMS_A) DATA.items = window.FIQH_ITEMS_A.concat(window.FIQH_ITEMS_B || [], window.FIQH_ITEMS_C || []);
     if (window.FIQH_BOOKS) DATA.books = window.FIQH_BOOKS.books;
     if (!DATA) { document.getElementById('main').innerHTML = '<p>تعذّر تحميل البيانات.</p>'; return; }
     const pos = store.get('fqh_pos', null);

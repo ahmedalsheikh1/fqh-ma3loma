@@ -1,5 +1,5 @@
 const CACHE = 'fqh-v1';
-const ASSETS = ['./', './index.html', './app.js', './style.css', './data.json', './books.js', './data2.js',
+const ASSETS = ['./', './index.html', './app.js', './style.css', './data.json', './books.js', './data2.js', './data3.js',
   './manifest.webmanifest', './logo.jpg', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
